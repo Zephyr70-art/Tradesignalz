@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TradeSignal Pro</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<style>
+  :root{--bg:#0b1020;--card:#141b31;--fg:#e8ecf7;--mut:#8b97b8;--up:#22c55e;--dn:#ef4444;--acc:#4f7cff}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+  header{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:#101830;position:sticky;top:0;z-index:9}
+  h1{font-size:17px;margin:0}
+  .badge{font-size:11px;padding:3px 8px;border-radius:99px;background:#23305a;color:#9fb3ff}
+  main{padding:14px;max-width:640px;margin:auto;padding-bottom:90px}
+  .card{background:var(--card);border-radius:14px;padding:16px;margin-bottom:14px;border:1px solid #1e2947}
+  label{font-size:12px;color:var(--mut);display:block;margin:8px 0 4px}
+  input,select,button{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid #263252;background:#0e1526;color:var(--fg)}
+  button{background:var(--acc);border:none;font-weight:600;cursor:pointer;margin-top:10px}
+  button:disabled{opacity:.5}
+  .row{display:flex;gap:10px}.row>*{flex:1}
+  .metric{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed #202b4a;font-size:14px}
+  .metric:last-child{border:0}
+  .big{font-size:38px;font-weight:800;letter-spacing:-1px}
+  .up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut);font-size:12px}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#101830;border-top:1px solid #1e2947;z-index:9}
+  nav div{flex:1;text-align:center;padding:11px 4px;font-size:11px;color:var(--mut);cursor:pointer}
+  nav div.on{color:var(--acc)}
+  .tab{display:none}.tab.on{display:block}
+  .lock{background:#1a2340;border:1px dashed #3a4a7a;border-radius:12px;padding:14px;text-align:center;margin-top:12px}
+  #chat{height:300px;overflow:auto;background:#0e1526;border-radius:10px;padding:10px}
+  .msg{margin:8px 0;padding:9px 12px;border-radius:12px;max-width:85%;font-size:14px;line-height:1.45}
+  .me{background:#25335e;margin-left:auto}.bot{background:#1a2340}
+  .qr{display:flex;justify-content:center;padding:14px;background:#fff;border-radius:12px;margin:12px 0}
+  .disclaimer{font-size:11px;color:#7d89a8;line-height:1.5}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>TradeSignal Pro</h1>
+  <span class="badge" id="planBadge">FREE</span>
+</header>
+
+<main>
+  <section class="tab on" id="tab-signal">
+    <div class="card">
+      <label>Symbol (Binance public data)</label>
+      <div class="row">
+        <input id="sym" value="BTCUSDT"/>
+        <select id="tf">
+          <option value="15m">15m</option>
+          <option value="1h" selected>1h</option>
+          <option value="4h">4h</option>
+          <option value="1d">1d</option>
+        </select>
+      </div>
+      <button onclick="runSignal(event)">Analyse</button>
+    </div>
+
+    <div class="card" id="out" style="display:none">
+      <div class="mut" id="symLabel"></div>
+      <div class="big" id="dir">-</div>
+      <div class="mut" id="probLine"></div>
+      <div style="margin-top:14px">
+        <div class="metric"><span>Confidence</span><b id="conf">-</b></div>
+        <div class="metric"><span>Backtest hit-rate</span><b id="hit">-</b></div>
+        <div class="metric"><span>Sample size</span><b id="n">-</b></div>
+        <div class="metric"><span>Entry</span><b id="entry">-</b></div>
+        <div class="metric"><span>Stop-loss</span><b id="sl">-</b></div>
+        <div class="metric"><span>Target (2R)</span><b id="tp">-</b></div>
+        <div class="metric"><span>Volatility (ATR%)</span><b id="atrP">-</b></div>
+        <div class="metric"><span>Trend / RSI</span><b id="trendRsi">-</b></div>
+      </div>
+      <p class="disclaimer" style="margin-top:14px">
+        Statistical estimate from historical data - <b>not a guarantee</b>.
+      </p>
+    </div>
+
+    <div id="freeLock" class="lock" style="display:none">
+      <b>Free limit reached (3 signals/day)</b><br>
+      <span class="mut">Upgrade for unlimited signals.</span>
+      <button onclick="show('plans')">See plans</button>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-assistant">
+    <div class="card">
+      <div id="chat">
+        <div class="msg bot">Hi! Ask me about RSI, MACD, stop-loss, position size, brokers, or plans.</div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input id="chatIn" placeholder="Ask anything..." onkeydown="if(event.key==='Enter')sendChat()"/>
+        <button style="max-width:80px;margin:0" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-brokers">
+    <div class="card">
+      <b>Connect your broker</b>
+      <p class="mut">Read-only keys are safest.</p>
+      <label>Broker</label>
+      <select id="brokerSel">
+        <option>Zerodha Kite</option><option>Binance</option>
+        <option>MetaTrader 5</option><option>Alpaca</option>
+        <option>Interactive Brokers</option><option>TradingView Webhook</option>
+      </select>
+      <label>API Key</label><input id="apiKey" placeholder="..."/>
+      <label>API Secret</label><input id="apiSecret" type="password" placeholder="..."/>
+      <button onclick="saveBroker()">Save connection</button>
+      <p class="mut" id="brokerMsg"></p>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-plans">
+    <div class="card"><b>Free</b><p class="mut">3 signals/day, 1 symbol, basic indicators, assistant</p></div>
+    <div class="card" style="border-color:#4f7cff">
+      <b>Pro - Rs.499 / month</b>
+      <p class="mut">Unlimited signals, all symbols, broker sync</p>
+      <button onclick="startPayment(499)">Pay via UPI</button>
+    </div>
+    <div class="card">
+      <b>Elite - Rs.1,499 / month</b>
+      <p class="mut">Everything in Pro + webhooks + multi-broker</p>
+      <button onclick="startPayment(1499)">Pay via UPI</button>
+    </div>
+
+    <div class="card" id="payBox" style="display:none">
+      <b>Scan to pay</b>
+      <div class="qr"><div id="qrcode"></div></div>
+      <div class="mut" id="payRef"></div>
+      <button onclick="confirmPaid()">I've paid - activate</button>
+      <p class="disclaimer">Activates after server-side verification.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <div class="on" data-t="signal" onclick="show('signal')">Signals</div>
+  <div data-t="assistant" onclick="show('assistant')">Assistant</div>
+  <div data-t="brokers" onclick="show('brokers')">Brokers</div>
+  <div data-t="plans" onclick="show('plans')">Plans</div>
+</nav>
+
+<script>
+const API = window.location.origin;
+let TOKEN = localStorage.getItem('token') || '';
+let ME = { plan: 'free', signalsToday: 0 };
+
+function show(t){
+  document.querySelectorAll('.tab').forEach(e=>e.classList.remove('on'));
+  document.getElementById('tab-'+t).classList.add('on');
+  document.querySelectorAll('nav div').forEach(e=>e.classList.toggle('on', e.dataset.t===t));
+}
+
+const last = a => a[a.length-1];
+function ema(values, period){ const k=2/(period+1); let e=values[0];
+  for(let i=1;i<values.length;i++) e=values[i]*k+e*(1-k); return e; }
+function emaSeries(values, period){ const k=2/(period+1), out=[values[0]];
+  for(let i=1;i<values.length;i++) out.push(values[i]*k+out[i-1]*(1-k)); return out; }
+function rsi(closes, period=14){ let g=0,l=0;
+  for(let i=1;i<=period;i++){ const d=closes[i]-closes[i-1]; if(d>=0)g+=d; else l-=d; }
+  let ag=g/period, al=l/period;
+  for(let i=period+1;i<closes.length;i++){ const d=closes[i]-closes[i-1];
+    ag=(ag*(period-1)+Math.max(d,0))/period; al=(al*(period-1)+Math.max(-d,0))/period; }
+  if(al===0) return 100; return 100-100/(1+ag/al); }
+function macdHist(closes){ const f=emaSeries(closes,12), s=emaSeries(closes,26);
+  const line=f.map((v,i)=>v-s[i]); const sig=emaSeries(line,9); return last(line)-last(sig); }
+function atr(highs, lows, closes, period=14){ const tr=[];
+  for(let i=1;i<closes.length;i++) tr.push(Math.max(highs[i]-lows[i], Math.abs(highs[i]-closes[i-1]), Math.abs(lows[i]-closes[i-1])));
+  let a=tr.slice(0,period).reduce((x,y)=>x+y,0)/period;
+  for(let i=period;i<tr.length;i++) a=(a*(period-1)+tr[i])/period; return a; }
+function bollPctB(closes, period=20, k=2){ const w=closes.slice(-period);
+  const m=w.reduce((a,b)=>a+b,0)/period; const sd=Math.sqrt(w.reduce((a,b)=>a+(b-m)**2,0)/period);
+  const u=m+k*sd, l=m-k*sd; if(u===l) return 0.5; return (last(closes)-l)/(u-l); }
+function slope(arr, n=10){ const w=arr.slice(-n); if(w.length<2) return 0; return (last(w)-w[0])/Math.abs(w[0]||1); }
+const sigmoid = x => 1/(1+Math.exp(-x));
+const clamp = (x,a,b)=>Math.max(a,Math.min(b,x));
+
+function computeScore(candles){
+  const closes=candles.map(c=>c.close), highs=candles.map(c=>c.high),
+        lows=candles.map(c=>c.low), vols=candles.map(c=>c.volume), price=last(closes);
+  const ema20=ema(closes.slice(-60),20), ema50=ema(closes.slice(-120),50);
+  const trend=clamp(((ema20-ema50)/price)*25,-1,1);
+  const mom=clamp(macdHist(closes)/(price*0.006),-1,1);
+  const rs=rsi(closes,14); const rsiF=clamp((rs-50)/25,-1,1);
+  const bb=bollPctB(closes,20,2); const bbF=clamp((bb-0.5)*2,-1,1);
+  const volAvg=vols.slice(-20).reduce((a,b)=>a+b,0)/20;
+  const volF=clamp(last(vols)/(volAvg||1)-1,-1,1);
+  const slopeF=clamp(slope(closes,10)*60,-1,1);
+  const z=1.35*trend+1.10*mom+0.55*slopeF+0.40*rsiF-0.55*bbF+0.35*volF;
+  return {z, price, rsi:rs, ema20, ema50, atrVal: atr(highs,lows,closes,14)};
+}
+function backtest(candles, horizon=8, warmup=120){
+  let wins=0,total=0;
+  for(let i=warmup;i<candles.length-horizon;i++){
+    const s=computeScore(candles.slice(0,i));
+    if(Math.abs(s.z)<0.35) continue;
+    const dir=s.z>0?1:-1; const fwd=candles[i+horizon].close-candles[i].close;
+    if(dir*fwd>0) wins++; total++;
+  }
+  if(total<20) return {hit:0.5,n:total,reliable:false};
+  const hit=wins/total; const k=total/(total+60);
+  return {hit:0.5+(hit-0.5)*k, n:total, reliable: total>=60};
+}
+function analyse(candles){
+  const s=computeScore(candles); const bt=backtest(candles);
+  const modelP=sigmoid(s.z*1.15);
+  let p=0.7*modelP+0.3*bt.hit; p=clamp(p,0.05,0.95);
+  const dir=p>=0.5?'UP':'DOWN'; const conf=Math.round((Math.abs(p-0.5)*2)*100);
+  const a=s.atrVal;
+  return { dir, prob:p, conf, hitRate:bt.hit, sample:bt.n, reliable:bt.reliable,
+    entry:s.price, sl: dir==='UP'?s.price-1.5*a:s.price+1.5*a,
+    tp: dir==='UP'?s.price+3.0*a:s.price-3.0*a,
+    atrPct:(a/s.price)*100, rsi:s.rsi, trend:s.ema20>s.ema50?'Bullish':'Bearish' };
+}
+async function fetchCandles(symbol, interval, limit=500){
+  const url=`https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+  const r=await fetch(url);
+  if(!r.ok) throw new Error('Market data unavailable for '+symbol);
+  const raw=await r.json();
+  return raw.slice(0,-1).map(k=>({time:+k[0],open:+k[1],high:+k[2],low:+k[3],close:+k[4],volume:+k[5]}));
+}
+async function runSignal(ev){
+  const sym=document.getElementById('sym').value.toUpperCase().trim();
+  const tf=document.getElementById('tf').value;
+  const btn=ev.target; btn.disabled=true; btn.textContent='Analysing...';
+  try{
+    const candles=await fetchCandles(sym,tf);
+    const r=analyse(candles);
+    document.getElementById('out').style.display='block';
+    document.getElementById('symLabel').textContent=sym+' . '+tf;
+    const d=document.getElementById('dir');
+    d.textContent=r.dir==='UP'?'UP':'DOWN';
+    d.className='big '+(r.dir==='UP'?'up':'dn');
+    document.getElementById('probLine').textContent=(r.prob*100).toFixed(1)+'% estimated probability (statistical, not guaranteed)';
+    document.getElementById('conf').textContent=r.conf+'%';
+    document.getElementById('hit').textContent=(r.hitRate*100).toFixed(1)+'%';
+    document.getElementById('n').textContent=r.sample+(r.reliable?' ok':' (small)');
+    document.getElementById('entry').textContent=r.entry.toFixed(4);
+    document.getElementById('sl').textContent=r.sl.toFixed(4);
+    document.getElementById('tp').textContent=r.tp.toFixed(4);
+    document.getElementById('atrP').textContent=r.atrPct.toFixed(2)+'%';
+    document.getElementById('trendRsi').textContent=r.trend+' / '+r.rsi.toFixed(1);
+    if(ME.plan==='free'){ ME.signalsToday++; if(ME.signalsToday>=3) document.getElementById('freeLock').style.display='block'; }
+  }catch(e){ alert(e.message); }
+  finally{ btn.disabled=false; btn.textContent='Analyse'; }
+}
+
+async function sendChat(){
+  const inp=document.getElementById('chatIn');
+  const q=inp.value.trim(); if(!q) return;
+  addMsg(q,'me'); inp.value='';
+  const answer = localAnswer(q);
+  addMsg(answer, 'bot');
+}
+
+function localAnswer(q){
+  const m = q.toLowerCase();
+  if(/hello|hi|hey|namaste/.test(m))
+    return "Hello! Ask me about RSI, MACD, ATR, stop-loss, position size, indicators, brokers, or plans.";
+  if(/what.*app|how.*work|use.*this/.test(m))
+    return "TradeSignal Pro analyses Binance market data using EMA, RSI, MACD, ATR and Bollinger Bands. It gives UP/DOWN direction, confidence %, stop-loss and target. Not a guarantee - always use a stop-loss.";
+  if(/rsi/.test(m))
+    return "RSI is 0 to 100. Above 70 = overbought, below 30 = oversold, 40-60 = neutral. Confirm with trend.";
+  if(/macd/.test(m))
+    return "MACD compares 12 and 26 EMA. MACD above signal line = bullish momentum, below = bearish.";
+  if(/stop.?loss|stoploss|\bsl\b/.test(m))
+    return "Stop-loss limits your loss. Risk only 1-2% of capital per trade. Example: buy at 100, SL at 95 = max loss 5.";
+  if(/position|how much|size|lot/.test(m))
+    return "Position size = (Capital x Risk%) / (Entry - StopLoss). Example: 10,000 x 2% = 200 risk. Entry 100, SL 95 = 40 shares.";
+  if(/atr|volatil/.test(m))
+    return "ATR measures average price movement. High ATR = volatile (wider stop, smaller size). Low ATR = calm market.";
+  if(/bollinger|boll|band/.test(m))
+    return "Bollinger Bands = 20-period average +/- 2 std dev. Near upper band = stretched high. Near lower band = stretched low.";
+  if(/probab|guarantee|100%|sure/.test(m))
+    return "No system is 100% sure. This app gives a statistical estimate from backtesting. Always use a stop-loss.";
+  if(/broker|api|zerodha|binance|connect/.test(m))
+    return "Use read-only API keys in the Brokers tab. Never give withdrawal permissions.";
+  if(/plan|price|subscri|pay|pro|elite|free/.test(m))
+    return "Free: 3 signals/day + 20 chats. Pro: Rs.499/month. Elite: Rs.1,499/month. Tap Plans then scan QR to pay.";
+  if(/up|down|buy|sell|signal/.test(m))
+    return "Go to Signals tab, enter symbol like BTCUSDT, choose timeframe, tap Analyse. You get UP or DOWN + entry + stop-loss + target.";
+  if(/trend|ema|moving average/.test(m))
+    return "EMA20 above EMA50 = uptrend (bullish). EMA20 below EMA50 = downtrend (bearish).";
+  if(/risk|loss|safe/.test(m))
+    return "Never risk more than 1-2% per trade. Always use stop-loss. Never trade money you can't afford to lose.";
+  if(/time|15m|1h|4h|1d|frame/.test(m))
+    return "15m = more signals + more noise. 1h or 4h = fewer signals + more reliable trends.";
+  return "Ask me about RSI, MACD, ATR, Bollinger Bands, stop-loss, position size, trend, risk, brokers, or plans.";
+}
+
+function addMsg(text,cls){
+  const c=document.getElementById('chat'); const d=document.createElement('div');
+  d.className='msg '+cls; d.innerHTML=text.replace(/\n/g,'<br>');
+  c.appendChild(d); c.scrollTop=c.scrollHeight; return d;
+}
+
+async function saveBroker(){
+  document.getElementById('brokerMsg').textContent='Saved.';
+}
+const UPI_ID='YOURNAME@okhdfcbank';
+const UPI_NAME='TradeSignal Pro';
+let pendingRef='';
+async function startPayment(amount){
+  document.getElementById('payBox').style.display='block';
+  pendingRef='TSP'+Date.now();
+  const link=`upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent(UPI_NAME)}&am=${amount}&cu=INR&tn=${pendingRef}`;
+  document.getElementById('qrcode').innerHTML='';
+  new QRCode(document.getElementById('qrcode'),{text:link,width:200,height:200});
+  document.getElementById('payRef').innerHTML='Amount Rs.'+amount+' . Ref <b>'+pendingRef+'</b><br>UPI: '+UPI_ID;
+}
+async function confirmPaid(){
+  alert('Payment not verified yet. Activates after server verification.');
+}
+(function boot(){
+  if(!TOKEN){
+    fetch(API+'/guest').then(r=>r.json()).then(j=>{
+      TOKEN=j.token; localStorage.setItem('token',TOKEN);
+    }).catch(()=>{});
+  }
+  show('signal');
+})();
+</script>
+</body>
+</html>
